@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notion Habit Tracker</title>
+    <style>
+        :root {
+            --primary: #2ecc71; /* Màu xanh lá khi hoàn thành */
+            --bg-card: #ffffff;
+            --text-main: #333333;
+            --text-secondary: #888888;
+            --border: #eeeeee;
+        }
+
+        /* Dark mode automatic support */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-card: #191919;
+                --text-main: #eeeeee;
+                --text-secondary: #aaaaaa;
+                --border: #333333;
+            }
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        
+        body {
+            background-color: transparent; /* Để hòa nhập với nền Notion */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .tracker-container {
+            background: var(--bg-card);
+            width: 100%;
+            max-width: 350px;
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: 1px solid var(--border);
+        }
+
+        /* HEADER & PROGRESS */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .date-display h2 { font-size: 18px; color: var(--text-main); font-weight: 700; }
+        .date-display p { font-size: 12px; color: var(--text-secondary); margin-top: 4px;}
+
+        .progress-circle {
+            position: relative;
+            width: 60px;
+            height: 60px;
+        }
+
+        .progress-circle svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .progress-circle circle {
+            fill: none;
+            stroke-width: 6;
+            stroke-linecap: round;
+        }
+        .bg-ring { stroke: var(--border); }
+        .progress-ring { 
+            stroke: var(--primary); 
+            stroke-dasharray: 157; /* 2 * PI * R (R=25) */
+            stroke-dashoffset: 157;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+        .percentage-text {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 12px;
+            font-weight: bold;
+            color: var(--text-main);
+        }
+
+        /* HABIT LIST */
+        .habit-list { list-style: none; margin-bottom: 20px; }
+        
+        .habit-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+            transition: all 0.2s;
+        }
+
+        .habit-item:last-child { border-bottom: none; }
+
+        .checkbox {
+            appearance: none;
+            width: 20px; height: 20px;
+            border: 2px solid var(--text-secondary);
+            border-radius: 6px;
+            margin-right: 12px;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .checkbox:checked {
+            background-color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .checkbox:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 14px;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .habit-text {
+            flex-grow: 1;
+            font-size: 15px;
+            color: var(--text-main);
+            transition: 0.2s;
+        }
+
+        .checkbox:checked ~ .habit-text {
+            text-decoration: line-through;
+            color: var(--text-secondary);
+        }
+
+        .delete-btn {
+            background: none; border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 18px;
+            opacity: 0;
+            transition: 0.2s;
+            padding: 0 5px;
+        }
+
+        .habit-item:hover .delete-btn { opacity: 1; }
+        .delete-btn:hover { color: #e74c3c; }
+
+        /* INPUT AREA */
+        .add-habit-box {
+            display: flex;
+            gap: 10px;
+        }
+        
+        input[type="text"] {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-main);
+            outline: none;
+        }
+        
+        input[type="text"]:focus { border-color: var(--primary); }
+
+        button.add-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button.add-btn:hover { opacity: 0.9; }
+
+    </style>
+</head>
+<body>
+
+    <div class="tracker-container">
+        <div class="header">
+            <div class="date-display">
+                <h2 id="day-name">Today</h2>
+                <p id="full-date">Loading date...</p>
+            </div>
+            <div class="progress-circle">
+                <svg>
+                    <circle class="bg-ring" cx="30" cy="30" r="25"></circle>
+                    <circle class="progress-ring" cx="30" cy="30" r="25"></circle>
+                </svg>
+                <div class="percentage-text" id="percent">0%</div>
+            </div>
+        </div>
+
+        <ul class="habit-list" id="habit-list">
+            </ul>
+
+        <div class="add-habit-box">
+            <input type="text" id="new-habit" placeholder="Thói quen mới...">
+            <button class="add-btn" onclick="addHabit()">+</button>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGIC ---
+        const listEl = document.getElementById('habit-list');
+        const inputEl = document.getElementById('new-habit');
+        const progressRing = document.querySelector('.progress-ring');
+        const percentText = document.getElementById('percent');
+        const dayNameEl = document.getElementById('day-name');
+        const fullDateEl = document.getElementById('full-date');
+
+        // State mặc định
+        let habits = JSON.parse(localStorage.getItem('myHabits')) || [
+            { id: 1, text: "Uống 2L nước", completed: false },
+            { id: 2, text: "Đọc sách 30p", completed: false }
+        ];
+
+        // Xử lý ngày tháng
+        function updateDate() {
+            const now = new Date();
+            const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+            dayNameEl.innerText = days[now.getDay()];
+            fullDateEl.innerText = now.toLocaleDateString('vi-VN');
+            
+            // Auto Reset qua ngày mới (Logic đơn giản)
+            const lastDate = localStorage.getItem('lastOpenDate');
+            const todayStr = now.toDateString();
+            
+            if (lastDate && lastDate !== todayStr) {
+                // Reset completed status
+                habits = habits.map(h => ({ ...h, completed: false }));
+                saveData();
+            }
+            localStorage.setItem('lastOpenDate', todayStr);
+        }
+
+        // Render danh sách
+        function render() {
+            listEl.innerHTML = '';
+            let completedCount = 0;
+
+            habits.forEach(habit => {
+                if (habit.completed) completedCount++;
+                
+                const li = document.createElement('li');
+                li.className = 'habit-item';
+                li.innerHTML = `
+                    <input type="checkbox" class="checkbox" 
+                        ${habit.completed ? 'checked' : ''} 
+                        onchange="toggleHabit(${habit.id})">
+                    <span class="habit-text">${habit.text}</span>
+                    <button class="delete-btn" onclick="deleteHabit(${habit.id})">×</button>
+                `;
+                listEl.appendChild(li);
+            });
+
+            updateProgress(completedCount, habits.length);
+        }
+
+        // Cập nhật vòng tròn tiến độ
+        function updateProgress(done, total) {
+            const radius = 25;
+            const circumference = 2 * Math.PI * radius;
+            
+            if (total === 0) {
+                progressRing.style.strokeDashoffset = circumference;
+                percentText.innerText = "0%";
+                return;
+            }
+
+            const percent = done / total;
+            const offset = circumference - (percent * circumference);
+            
+            progressRing.style.strokeDashoffset = offset;
+            percentText.innerText = Math.round(percent * 100) + "%";
+        }
+
+        // Các hành động
+        function addHabit() {
+            const text = inputEl.value.trim();
+            if (!text) return;
+            
+            habits.push({
+                id: Date.now(),
+                text: text,
+                completed: false
+            });
+            inputEl.value = '';
+            saveData();
+            render();
+        }
+
+        // Cho phép nhấn Enter để thêm
+        inputEl.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') addHabit();
+        });
+
+        function toggleHabit(id) {
+            habits = habits.map(h => 
+                h.id === id ? { ...h, completed: !h.completed } : h
+            );
+            saveData();
+            render();
+        }
+
+        function deleteHabit(id) {
+            habits = habits.filter(h => h.id !== id);
+            saveData();
+            render();
+        }
+
+        function saveData() {
+            localStorage.setItem('myHabits', JSON.stringify(habits));
+        }
+
+        // Init
+        updateDate();
+        render();
+
+    </script>
+</body>
+</html>
